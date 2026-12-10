@@ -36,7 +36,8 @@
 
 宿主 `memshell-party-core` 需要包含 `ByteBuddyShellGenerator` 对
 `AbstractServer#getInjectorTemplateClassLoader()` 的查询，否则插件提供的 shell 模板在生成期无法解析父类。
-该修复已随 `3.2.0-SNAPSHOT` 发布到 Sonatype snapshots 仓库，CI 与本机构建都从远端解析。
+该修复已随上游 SNAPSHOT 发布到 Sonatype snapshots 仓库，CI 与本机构建都从远端解析。
+当前构建使用 `memshell-party-core:3.3.0-SNAPSHOT`；上游本轮未重发 API、packer 和 shelltool，故这些模块继续使用下表所列版本。
 
 ## 构建与测试
 
@@ -47,7 +48,7 @@
 ./gradlew :integration-test:dubboContainerTest   # 需要 Docker
 ```
 
-产物在 `dubbo-plugin/build/libs/memshell-party-dubbo-plugin-1.0.0-SNAPSHOT.jar`。把它放入宿主加载插件的
+产物在 `dubbo-plugin/build/libs/memshell-party-dubbo-plugin-1.0.0.jar`。把它放入宿主加载插件的
 `plugins/` 目录即可；宿主启动时由 `PluginBootstrap` 校验并注册。
 
 ## CI
@@ -68,11 +69,27 @@ gh run download "$run_id" --repo MemShellParty/memshell-party-dubbo --name dubbo
 sha256sum -c SHA256SUMS
 ```
 
+## Release
+
+`.github/workflows/release.yml` 在推送 `v*` 标签时触发。标签去掉 `v` 后必须与 Gradle 项目版本一致；
+流程会运行单元测试、构建并校验 shadow jar、生成 `SHA256SUMS`，验收暂存的产物后发布 GitHub Release。
+重复执行同一标签时会更新已有 Release 的附件，不会重复创建 Release。
+
+当前项目版本为 `1.0.0`，发布命令：
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+也可以从 Release 对应的 workflow run 下载 `dubbo-plugin` artifact，附件与 GitHub Release 中的文件一致。
+
 ## 版本
 
 | 依赖 | 版本 |
 | --- | --- |
-| 宿主 `memshell-party-api` / `memshell-party-core` | `3.2.0-SNAPSHOT` |
+| 宿主 `memshell-party-core` | `3.3.0-SNAPSHOT` |
+| 宿主 `memshell-party-api` | `3.2.0-SNAPSHOT`（core 的传递约束为 `3.2.0`） |
 | `memshell-party-shelltool-command` | `3.1.0-SNAPSHOT` |
 | `memshell-party-shelltool-godzilla` | `3.0.0` |
 | `memshell-party-shelltool-proxy` | `3.0.0` |

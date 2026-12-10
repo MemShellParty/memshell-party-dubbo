@@ -14,7 +14,7 @@ dependencies {
     // Host surface only. The plugin project is deliberately absent: the jar under test must
     // register itself through the same bootstrap path a real host uses.
     testImplementation("io.github.reajason:memshell-party-api:3.2.0-SNAPSHOT")
-    testImplementation("io.github.reajason:memshell-party-core:3.2.0-SNAPSHOT")
+    testImplementation("io.github.reajason:memshell-party-core:3.3.0-SNAPSHOT")
     testImplementation("io.github.reajason:memshell-party-packer:3.1.0-SNAPSHOT")
     testImplementation("io.github.reajason:memshell-party-shelltool-command:3.1.0-SNAPSHOT")
     testImplementation("io.github.reajason:memshell-party-shelltool-godzilla:3.0.0")

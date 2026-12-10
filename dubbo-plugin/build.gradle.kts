@@ -15,7 +15,7 @@ java {
 dependencies {
     // Host supplied. compileOnly keeps a single class identity for the SPI contracts.
     compileOnly("io.github.reajason:memshell-party-api:3.2.0-SNAPSHOT")
-    compileOnly("io.github.reajason:memshell-party-core:3.2.0-SNAPSHOT")
+    compileOnly("io.github.reajason:memshell-party-core:3.3.0-SNAPSHOT")
 
     // The upstream plugins this server extends. They stay out of the jar: the host installs
     // both plugins and this server contributes only the Dubbo transport mappings to them.
@@ -32,7 +32,7 @@ dependencies {
     compileOnly(libs.javassist)
 
     testImplementation("io.github.reajason:memshell-party-api:3.2.0-SNAPSHOT")
-    testImplementation("io.github.reajason:memshell-party-core:3.2.0-SNAPSHOT")
+    testImplementation("io.github.reajason:memshell-party-core:3.3.0-SNAPSHOT")
     testImplementation("io.github.reajason:memshell-party-packer:3.1.0-SNAPSHOT")
     testImplementation("io.github.reajason:memshell-party-shelltool-command:3.1.0-SNAPSHOT")
     testImplementation("io.github.reajason:memshell-party-shelltool-godzilla:3.0.0")

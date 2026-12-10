@@ -1,0 +1,118 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish GitHub release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Verify tag matches project version
+        run: |
+          set -euo pipefail
+          tag_version="${GITHUB_REF_NAME#v}"
+          project_version="$(./gradlew -q properties --console=plain | sed -n 's/^version: //p' | head -n1)"
+          echo "tag=$tag_version project=$project_version"
+          if [ "$tag_version" != "$project_version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match project version $project_version"
+            exit 1
+          fi
+
+      - name: Run unit tests
+        run: >
+          ./gradlew
+          :dubbo-plugin:test
+          :dubbo-client:test
+          :plugin-verification:test
+          --console=plain
+          --stacktrace
+
+      - name: Build plugin jar
+        run: ./gradlew clean :dubbo-plugin:shadowJar --console=plain --stacktrace
+
+      - name: Verify jar layout
+        run: |
+          set -euo pipefail
+          jar=$(find dubbo-plugin/build/libs -maxdepth 1 -name '*-dubbo-plugin-*.jar' -print -quit)
+          test -n "$jar"
+          unzip -l "$jar" | grep -q 'server/dubbo/Dubbo.class'
+          unzip -l "$jar" | grep -q 'injector/dubbo/ApacheDubboServiceInjector.class'
+          unzip -l "$jar" | grep -q 'injector/dubbo/AlibabaDubboServiceInjector.class'
+          unzip -l "$jar" | grep -q 'injector/dubbo/ApacheDubboExporterInjector.class'
+          unzip -l "$jar" | grep -q 'injector/dubbo/AlibabaDubboExporterInjector.class'
+          unzip -l "$jar" | grep -q 'com/alibaba/dubbo/config/ServiceConfig.class'
+          service='META-INF/services/com.reajason.javaweb.memshell.spi.ServerProvider'
+          test "$(unzip -p "$jar" "$service")" = \
+            'com.reajason.javaweb.memshell.server.dubbo.DubboServerProvider'
+          if unzip -l "$jar" | grep -q 'shelltool/command/CommandShellToolProvider.class'; then
+            echo 'plugin jar must not bundle upstream tool classes' >&2
+            exit 1
+          fi
+
+      - name: Stage release assets
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp dubbo-plugin/build/libs/*-dubbo-plugin-*.jar dist/
+          test -n "$(find dist -maxdepth 1 -name '*.jar' -print -quit)"
+          cd dist
+          sha256sum ./*.jar > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: dubbo-plugin
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Verify staged release artifact
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c SHA256SUMS
+          cd ..
+          jar=$(find "$PWD/dist" -maxdepth 1 -name '*-dubbo-plugin-*.jar' -print -quit)
+          test -n "$jar"
+          ./gradlew :plugin-verification:test \
+            -PdubboPluginJar="$jar" \
+            --console=plain \
+            --stacktrace
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.jar dist/SHA256SUMS --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              dist/*.jar dist/SHA256SUMS \
+              --title "$GITHUB_REF_NAME" \
+              --generate-notes
+          fi
